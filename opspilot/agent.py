@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import time
 
+from .doc_parser import load_runbooks_dir
 from .ingest import DB, ROOT, ingest, redact
 from .llm import generate
 from .retrieval import Retriever
@@ -50,8 +51,11 @@ class Agent:
         docs_file = ROOT / ("kb/bgl_documents.json" if self.dataset == "bgl" else "kb/documents.json")
         if not docs_file.exists():
             docs_file = ROOT / "kb/documents.json"
+        doc_items = json.loads(docs_file.read_text(encoding="utf-8"))
+        if self.dataset == "bgl":
+            doc_items.extend(load_runbooks_dir(ROOT / "kb/runbooks"))
         self.docs = Retriever(
-            json.loads(docs_file.read_text(encoding="utf-8")),
+            doc_items,
             embedding=emb,
             model_path=mpath,
             index_dir=index_dir,

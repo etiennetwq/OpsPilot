@@ -10,6 +10,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .agent import Agent
 from .ingest import ROOT
+from .langgraph_agent import LangGraphOpsPilot
 from .tool_agent import ModelConfig, ToolAgent
 
 
@@ -48,7 +49,7 @@ async def origin_guard(request, call_next):
 
 class Request(BaseModel):
     question: str = Field(min_length=3, max_length=1200)
-    mode: Literal["keyword", "vector", "hybrid", "agent"] = "hybrid"
+    mode: Literal["keyword", "vector", "hybrid", "agent", "langgraph"] = "hybrid"
     rerank: bool = False
     rerank_mode: Literal["lexical", "cross-encoder"] = "lexical"
     llm: bool = False
@@ -95,11 +96,17 @@ def stats():
 
 @app.post("/diagnose")
 async def diagnose(req: Request):
-    if req.mode == "agent":
+    if req.mode in ("agent", "langgraph"):
         if app.state.call_semaphore.locked():
             raise HTTPException(429, "Too many concurrent investigations running")
         async with app.state.call_semaphore:
-            result = await ToolAgent(app.state.agent, app.state.model_config).arun(req.question)
+            if req.mode == "langgraph":
+                result = await asyncio.to_thread(
+                    LangGraphOpsPilot(app.state.agent, app.state.model_config).run,
+                    req.question,
+                )
+            else:
+                result = await ToolAgent(app.state.agent, app.state.model_config).arun(req.question)
             app.state.latest = result
             return result
     if req.llm and not app.state.model_config.public()["configured"]:

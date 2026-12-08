@@ -1,0 +1,75 @@
+app:
+  name: OpsPilot Secure Incident Workflow
+  mode: workflow
+  description: >-
+    Dify Workflow DSL connecting LLM Security Audit Gateway (/v1/scan) and
+    OpsPilot (/diagnose) for guarded enterprise log troubleshooting.
+kind: app
+version: 0.1.3
+workflow:
+  graph:
+    nodes:
+      - id: start
+        data:
+          type: start
+          title: Incident Query Input
+          variables:
+            - variable: question
+              label: Troubleshooting Question
+              type: paragraph
+              required: true
+      - id: gateway_scan
+        data:
+          type: http-request
+          title: Gateway Input Injection Scan
+          method: post
+          url: http://host.docker.internal:8000/v1/scan
+          headers: "Authorization: Bearer test_token_123\nContent-Type: application/json"
+          body:
+            type: json
+            data: '{"source": "dify_workflow", "text": "{{#start.question#}}"}'
+      - id: risk_branch
+        data:
+          type: if-else
+          title: Block High-Risk Prompt?
+          conditions:
+            - variable_selector: ["gateway_scan", "body"]
+              comparison_operator: contains
+              value: '"action": "block"'
+      - id: blocked_end
+        data:
+          type: end
+          title: Security Policy Rejection
+          outputs:
+            - variable: result
+              value_selector: ["gateway_scan", "body"]
+      - id: opspilot_diagnose
+        data:
+          type: http-request
+          title: OpsPilot Hybrid RAG & LangGraph Diagnose
+          method: post
+          url: http://host.docker.internal:8765/diagnose
+          headers: "Content-Type: application/json"
+          body:
+            type: json
+            data: '{"question": "{{#start.question#}}", "mode": "langgraph", "rerank": true}'
+      - id: answer_end
+        data:
+          type: end
+          title: Grounded Diagnosis Output
+          outputs:
+            - variable: result
+              value_selector: ["opspilot_diagnose", "body"]
+    edges:
+      - source: start
+        target: gateway_scan
+      - source: gateway_scan
+        target: risk_branch
+      - source: risk_branch
+        sourceHandle: "true"
+        target: blocked_end
+      - source: risk_branch
+        sourceHandle: "false"
+        target: opspilot_diagnose
+      - source: opspilot_diagnose
+        target: answer_end

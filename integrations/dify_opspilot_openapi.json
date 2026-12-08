@@ -1,0 +1,59 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "OpsPilot Read-Only Log Investigation Tools (Dify Custom Tool Schema)",
+    "version": "0.3.0",
+    "description": "Import this schema into Dify -> Tools -> Custom -> Create Custom Tool to orchestrate OpsPilot inside Dify Workflows or Chatflows."
+  },
+  "servers": [
+    {
+      "url": "http://host.docker.internal:8765",
+      "description": "Local OpsPilot FastAPI server (reachable from Dockerized Dify)"
+    }
+  ],
+  "paths": {
+    "/logs": {
+      "get": {
+        "operationId": "searchLogsLiteral",
+        "summary": "Read-only literal substring and severity filter over indexed logs",
+        "parameters": [
+          {"name": "contains", "in": "query", "schema": {"type": "string", "default": ""}},
+          {"name": "level", "in": "query", "schema": {"type": "string", "enum": ["error", "warn", "info", "notice", "debug"]}},
+          {"name": "limit", "in": "query", "schema": {"type": "integer", "default": 10, "maximum": 100}}
+        ],
+        "responses": {"200": {"description": "Matching log rows"}}
+      }
+    },
+    "/stats": {
+      "get": {
+        "operationId": "getLogStats",
+        "summary": "Count total log rows grouped by severity level",
+        "responses": {"200": {"description": "Severity distribution counts"}}
+      }
+    },
+    "/diagnose": {
+      "post": {
+        "operationId": "diagnoseIncident",
+        "summary": "Run Hybrid RAG or Agent-based fault diagnosis with grounded citations",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["question"],
+                "properties": {
+                  "question": {"type": "string", "description": "Troubleshooting question"},
+                  "mode": {"type": "string", "enum": ["keyword", "vector", "hybrid", "agent", "langgraph"], "default": "hybrid"},
+                  "rerank": {"type": "boolean", "default": true},
+                  "llm": {"type": "boolean", "default": false}
+                }
+              }
+            }
+          }
+        },
+        "responses": {"200": {"description": "Grounded diagnostic evidence and summary"}}
+      }
+    }
+  }
+}

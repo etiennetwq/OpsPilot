@@ -14,12 +14,13 @@ flowchart LR
 
 ## v0.3 核心升级与实测数据（Loghub BGL ~50,000 行 · RTX 5060）
 
-- **大规模多类故障日志支持**：从官方完整 **Loghub BGL（470 万行）** 中采样 **49,874 行**连续时间窗（含 **14,691 条真实异常、覆盖 41 类故障**），第 1 列上游告警标签严格隔离在 `data/bgl_labels.json`，不进入运行时索引。
+- **大规模多类故障日志支持**：从官方完整 **Loghub BGL（470 万行）** 中采样 **49,874 行**连续时间窗（含 **14,291 条真实异常、覆盖 41 类故障**），第 1 列上游告警标签严格隔离在 `data/bgl_labels.json`，不进入运行时索引。
 - **主流 RAG 技术栈与磁盘持久化**：倒排索引 BM25 + `BAAI/bge-small-en-v1.5` + **FAISS `IndexFlatIP`** 磁盘缓存 + 双类重排对照；约 5 万行向量索引冷构建 **26.96s** → 磁盘热加载 **2.20s（提速 12.3×）**。
 - **Agent 异步并发与 Token 压缩**：新增 `arun()` 异步并发工具执行与 `asyncio.Semaphore(4)` 请求并发控制；精简 System Prompt 并对工具返回去重截断。
 - **间接 Prompt 注入防御（联调安全网关）**：JSON 数据隔离信封 + 联调 `llm-secure-gateway` `/v1/scan`（L0+L1+L2 级联）内容扫描脱敏 + 禁止可疑注入行单独作为诊断证据。
+- **LangChain 工具封装、LangGraph 状态图编排、文档切片与 Dify 接入**：新增 [opspilot/langchain_tools.py](opspilot/langchain_tools.py)（`StructuredTool` 标准封装）、[opspilot/langgraph_agent.py](opspilot/langgraph_agent.py)（`mode="langgraph"` 显式多节点状态图与自纠错边）、[opspilot/doc_parser.py](opspilot/doc_parser.py)（Markdown 标题切片与 PDF 按页重叠切片，内置 `kb/runbooks/` 运维手册）以及 [integrations/dify_opspilot_openapi.json](integrations/dify_opspilot_openapi.json)（可直接导入 Dify 自定义工具与工作流）。
 - **MCP Server**：[opspilot/mcp_server.py](opspilot/mcp_server.py) 将 4 个只读调查工具暴露为标准 JSON-RPC 2.0 MCP 接口。
-- **54 项自动化测试全部通过**（`pytest -q`）。
+- **59 项自动化测试全部通过**（`pytest -q`）。
 
 ### 7 方案 RAG 检索消融实测（49,874 行 BGL 日志，68 道正例 + 15 道拒答题，完整报告见 [reports/retrieval_ablation.md](reports/retrieval_ablation.md)）
 
